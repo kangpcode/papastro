@@ -491,15 +491,15 @@ php papastro setup --mode=modules  # kembali hanya modul (isi plugins/ tetap ama
 Untuk penyorotan sintaks file `.pstro`, auto-complete snippets, dan tema ikon file astronot resmi:
 ```bash
 # Instal file .vsix langsung ke editor (VS Code / Antigravity)
-code --install-extension extension-vscode/papastro-vscode-4.0.0.vsix
+code --install-extension extension-vscode/papastro-vscode-5.1.0.vsix
 ```
-*Atau di VS Code / Antigravity IDE: buka panel **Extensions** (`Ctrl+Shift+X`) → klik menu titik tiga (**...**) di sudut kanan atas → pilih **Install from VSIX...** → arahkan ke file `extension-vscode/papastro-vscode-4.0.0.vsix`.*
+*Atau di VS Code / Antigravity IDE: buka panel **Extensions** (`Ctrl+Shift+X`) → klik menu titik tiga (**...**) di sudut kanan atas → pilih **Install from VSIX...** → arahkan ke file `extension-vscode/papastro-vscode-5.1.0.vsix`.*
 
 ---
 
 ## Panduan Distribusi & Siap Produksi (Production Ready)
 
-Papastro v4.0.0 siap didistribusikan dan di-deploy langsung ke lingkungan produksi berskala enterprise.
+Papastro v5.1.0 siap didistribusikan dan di-deploy langsung ke lingkungan produksi (Shared Hosting cPanel, VPS aaPanel, Docker, maupun Octane Cluster).
 
 ### 1. Saluran Distribusi Resmi
 - **Composer / Packagist**: `kangpcode/papastro`

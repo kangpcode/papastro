@@ -59,7 +59,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Package VS Code Extension
         run: |
@@ -69,6 +69,7 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: "Papastro Framework ${{ github.ref_name }}"
           files: |
             extension-vscode/*.vsix
           generate_release_notes: true
