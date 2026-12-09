@@ -175,6 +175,7 @@ class Request
 
         $uri     = $_SERVER['REQUEST_URI'] ?? '/';
         $path    = parse_url($uri, PHP_URL_PATH) ?: '/';
+        $path    = static::normalizePath($path, $_SERVER);
         $headers = function_exists('getallheaders') ? getallheaders() : static::extractHeaders($_SERVER);
 
         return new static(
@@ -187,6 +188,40 @@ class Request
             $_COOKIE,
             $headers
         );
+    }
+
+    /**
+     * Normalize request path across cPanel/aaPanel subdirectories, root .htaccess rewrites,
+     * and direct /index.php/ fallback URLs when mod_rewrite is unavailable.
+     */
+    public static function normalizePath(string $path, array $server = []): string
+    {
+        $path = rawurldecode($path);
+        $scriptName = str_replace('\\', '/', (string) ($server['SCRIPT_NAME'] ?? ''));
+
+        if ($scriptName !== '' && $scriptName !== '/') {
+            $scriptDir = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+
+            // Strip full script directory if URL hits subdirectory or /public directly
+            if ($scriptDir !== '' && ($path === $scriptDir || str_starts_with($path, $scriptDir . '/'))) {
+                $path = substr($path, strlen($scriptDir)) ?: '/';
+            } elseif (str_ends_with($scriptDir, '/public')) {
+                // Handle cPanel root .htaccess rewriting /subapp/* -> /subapp/public/*
+                $baseSubDir = rtrim(dirname($scriptDir), '/');
+                if ($baseSubDir !== '' && $baseSubDir !== '/' && ($path === $baseSubDir || str_starts_with($path, $baseSubDir . '/'))) {
+                    $path = substr($path, strlen($baseSubDir)) ?: '/';
+                }
+            }
+        }
+
+        // Strip /index.php prefix when mod_rewrite is unavailable on shared hosting
+        if ($path === '/index.php') {
+            $path = '/';
+        } elseif (str_starts_with($path, '/index.php/')) {
+            $path = substr($path, strlen('/index.php')) ?: '/';
+        }
+
+        return '/' . ltrim($path, '/');
     }
 
     /**

@@ -14,5 +14,24 @@
 /*
  * The Papastro CLI entry point.
  * Usage: php papastro <command> [options] [arguments]
+ * Global & Project Installer: papastro new <nama-proyek>
  */
+$cwd = getcwd() ?: __DIR__;
+$firstArg = $_SERVER['argv'][1] ?? null;
+
+// Handle installer commands (`papastro new ...`) and global invocations outside a project
+if (
+    in_array($firstArg, ['new', 'create', 'init', 'self-update'], true)
+    || (realpath($cwd) !== realpath(__DIR__) && !file_exists($cwd . '/papastro.php'))
+) {
+    require __DIR__ . '/bin/papastro-cli';
+    exit(0);
+}
+
+// When invoked from global Composer bin inside another Papastro project, use that project's kernel
+if (realpath($cwd) !== realpath(__DIR__) && file_exists($cwd . '/papastro.php')) {
+    require $cwd . '/papastro.php';
+    exit(0);
+}
+
 require __DIR__ . '/papastro.php';

@@ -25,10 +25,13 @@ return [
     */
     'connections' => [
         'sqlite' => [
-            'driver'   => 'sqlite',
-            'url'      => env('DATABASE_URL'),
-            'database' => env('DB_DATABASE', database_path('database.sqlite')),
+            'driver'                  => 'sqlite',
+            'url'                     => env('DATABASE_URL'),
+            'database'                => env('DB_DATABASE', database_path('database.sqlite')),
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
+            'journal_mode'            => env('DB_SQLITE_JOURNAL', 'WAL'),
+            'busy_timeout'            => (int) env('DB_SQLITE_TIMEOUT', 5000),
+            'synchronous'             => env('DB_SQLITE_SYNCHRONOUS', 'NORMAL'),
         ],
 
         'mysql' => [

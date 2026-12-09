@@ -123,7 +123,11 @@ class Connection
 
         switch ($driver) {
             case 'sqlite':
-                if ($dbname !== ':memory:' && !str_starts_with($dbname, '/') && !preg_match('/^[a-zA-Z]:\\\\/', $dbname)) {
+                $dbname = trim((string) $dbname);
+                if ($dbname === '') {
+                    $dbname = function_exists('database_path') ? database_path('database.sqlite') : 'database/database.sqlite';
+                }
+                if ($dbname !== ':memory:' && !str_starts_with($dbname, '/') && !preg_match('/^[a-zA-Z]:[\\\\\/]/', $dbname)) {
                     $dbname = base_path($dbname);
                 }
                 if ($dbname !== ':memory:') {
@@ -131,8 +135,13 @@ class Connection
                     if (!is_dir($dir)) {
                         @mkdir($dir, 0755, true);
                     }
-                    if (!file_exists($dbname)) {
+                    if (!file_exists($dbname) && is_writable($dir)) {
                         @touch($dbname);
+                    }
+                    if (!file_exists($dbname)) {
+                        throw new \RuntimeException(
+                            "SQLite database file [{$dbname}] could not be created. Please ensure directory [{$dir}] is writable (chmod 755/775 for cPanel/aaPanel)."
+                        );
                     }
                 }
                 $dsn = "sqlite:{$dbname}";
@@ -186,14 +195,56 @@ class Connection
         }
 
         if ($driver === 'sqlite') {
-            // WAL + busy timeout make SQLite safe for many concurrent runtime workers.
-            $pdo->exec('PRAGMA journal_mode = WAL');
-            $pdo->exec('PRAGMA busy_timeout = 5000');
-            $pdo->exec('PRAGMA synchronous = NORMAL');
-            $pdo->exec('PRAGMA foreign_keys = ON');
+            $this->configureSqlitePragmas($pdo, $cfg, (string) $dbname);
         }
 
         return $pdo;
+    }
+
+    /**
+     * Configure SQLite PRAGMA directives safely across both high-concurrency VPS
+     * and shared hosting environments (cPanel CageFS / aaPanel / NFS).
+     */
+    protected function configureSqlitePragmas(PDO $pdo, array $cfg, string $dbname): void
+    {
+        $busyTimeout = (int) ($cfg['busy_timeout'] ?? 5000);
+        try {
+            $pdo->exec("PRAGMA busy_timeout = {$busyTimeout}");
+        } catch (\Throwable) {
+        }
+
+        if ($dbname !== ':memory:') {
+            $journalMode = strtoupper((string) ($cfg['journal_mode'] ?? 'WAL'));
+            $allowedModes = ['WAL', 'DELETE', 'TRUNCATE', 'PERSIST', 'MEMORY', 'OFF'];
+            if (!in_array($journalMode, $allowedModes, true)) {
+                $journalMode = 'WAL';
+            }
+
+            try {
+                $pdo->exec("PRAGMA journal_mode = {$journalMode}");
+            } catch (\Throwable) {
+                // Fallback for shared hosting NFS / restricted CageFS mounts where WAL locking is unavailable
+                try {
+                    $pdo->exec('PRAGMA journal_mode = DELETE');
+                } catch (\Throwable) {
+                }
+            }
+        }
+
+        $synchronous = strtoupper((string) ($cfg['synchronous'] ?? 'NORMAL'));
+        if (!in_array($synchronous, ['OFF', 'NORMAL', 'FULL', 'EXTRA'], true)) {
+            $synchronous = 'NORMAL';
+        }
+        try {
+            $pdo->exec("PRAGMA synchronous = {$synchronous}");
+        } catch (\Throwable) {
+        }
+
+        $foreignKeys = ($cfg['foreign_key_constraints'] ?? true) ? 'ON' : 'OFF';
+        try {
+            $pdo->exec("PRAGMA foreign_keys = {$foreignKeys}");
+        } catch (\Throwable) {
+        }
     }
 
     /**

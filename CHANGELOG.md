@@ -10,6 +10,32 @@ License: Free to use & modify. Watermark must remain in source code.
 
 ---
 
+## [5.1.0] - 2026-12-09 — *papastro-cli Installer (`papastro new`), cPanel & aaPanel Hosting Readiness, Default SQLite Hardening*
+
+### Added
+#### 1. Powerful `papastro-cli` & Global Installer (Laravel-CLI Workflow)
+- **Standalone CLI & Installer (`bin/papastro-cli`, `papastro-cli`, `composer.json` `bin`)**:
+  - Added `papastro new <nama-proyek>` and `papastro-cli new <nama-proyek>` interactive/flag-driven project installer with starter mode selection (`full`/`modules`), default SQLite provisioning, cPanel/aaPanel hosting presets (`--cpanel`, `--aapanel`), offline/local fallback (`--from-local`, `--offline`), and Git initialization (`--git`).
+  - Smart local delegation: running `papastro-cli` or global `papastro` inside any Papastro project automatically executes that project's `papastro.php`.
+- **Laravel-style Console & Diagnostic Commands**:
+  - `php papastro doctor` / `hosting:check`: Audits PHP version, PDO/SQLite extensions, `open_basedir` (aaPanel Anti-XSS check), `disable_functions`, directory writeability, `.htaccess`, and `deploy/aapanel-nginx.conf`.
+  - `php papastro hosting:prepare`: Auto-provisions cPanel `.htaccess`, `public/.htaccess`, security blocks, SQLite database file, and Nginx rewrite snippet.
+  - `php papastro about`, `env`, `tinker [--execute=...]`, `db:sqlite`, and `make:seeder`.
+
+#### 2. cPanel & aaPanel Shared Hosting / VPS Compatibility
+- Added `public/.htaccess` with `Authorization`/`X-XSRF-Token` header forwarding, directory index hardening, and clean URL rewriting.
+- Added root `.htaccess` and defense-in-depth `.htaccess` in `database/`, `storage/`, `config/`, and `app/` so uploading directly into cPanel `public_html/` protects `.env` and SQLite databases and forwards web traffic safely to `public/`.
+- Added `deploy/aapanel-nginx.conf` and `deploy/HOSTING-CPANEL-AAPANEL.md` deployment guide.
+- Added `Request::normalizePath()` to support subdirectory installs and `/index.php/` fallback routing without `mod_rewrite`.
+- Added clear `open_basedir` aaPanel Anti-XSS diagnostic guard in `public/index.php` and `function_exists('passthru')` guard in `DevServerCommand`.
+
+#### 3. Zero-Config Default SQLite Hardening
+- Hardened `Connection` with empty `DB_DATABASE` default fallback, automatic parent directory & `database.sqlite` file creation, and safe `PRAGMA journal_mode = WAL` with automatic fallback to `DELETE` mode on restricted shared hosting filesystems (CloudLinux CageFS / NFS).
+- Updated `Migrator::ensureMigrationsTableExists()` to emit driver-native SQLite/PostgreSQL/MySQL DDL cleanly without redundant exception throws.
+- Added default `database/seeders/DatabaseSeeder.php`.
+
+---
+
 ## [5.0.1] - 2026-11-19 — *Built-in Technology Fingerprinting, Wappalyzer Detection & Hardening*
 
 ### Added

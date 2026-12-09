@@ -37,17 +37,9 @@ class Migrator
      */
     protected function ensureMigrationsTableExists(): void
     {
-        try {
-            $this->connection->statement("
-                CREATE TABLE IF NOT EXISTS `{$this->migrationsTable}` (
-                    `id`        INT AUTO_INCREMENT PRIMARY KEY,
-                    `migration` VARCHAR(255) NOT NULL,
-                    `batch`     INT NOT NULL,
-                    `ran_at`    DATETIME DEFAULT CURRENT_TIMESTAMP
-                )
-            ");
-        } catch (\Exception $e) {
-            // SQLite syntax
+        $driver = $this->connection->getDriverName();
+
+        if ($driver === 'sqlite') {
             $this->connection->statement("
                 CREATE TABLE IF NOT EXISTS \"{$this->migrationsTable}\" (
                     \"id\"        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,7 +48,29 @@ class Migrator
                     \"ran_at\"    TEXT DEFAULT CURRENT_TIMESTAMP
                 )
             ");
+            return;
         }
+
+        if (in_array($driver, ['pgsql', 'postgres', 'supabase'], true)) {
+            $this->connection->statement("
+                CREATE TABLE IF NOT EXISTS \"{$this->migrationsTable}\" (
+                    \"id\"        SERIAL PRIMARY KEY,
+                    \"migration\" VARCHAR(255) NOT NULL,
+                    \"batch\"     INTEGER NOT NULL,
+                    \"ran_at\"    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ");
+            return;
+        }
+
+        $this->connection->statement("
+            CREATE TABLE IF NOT EXISTS `{$this->migrationsTable}` (
+                `id`        INT AUTO_INCREMENT PRIMARY KEY,
+                `migration` VARCHAR(255) NOT NULL,
+                `batch`     INT NOT NULL,
+                `ran_at`    DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ");
     }
 
     /**

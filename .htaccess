@@ -1,0 +1,31 @@
+# ==============================================================================
+# Papastro Framework — Root .htaccess (cPanel & Shared Hosting Compatible)
+# Author: kangpcode (Dhafa Nazula Permadi)
+#
+# Use Case:
+#   - Automatically protects sensitive backend folders & .env when uploaded
+#     directly to cPanel public_html/ without changing DocumentRoot to public/.
+#   - Also safe if DocumentRoot is pointed directly to public/ (Apache ignores
+#     this parent file and uses public/.htaccess directly).
+# ==============================================================================
+
+<IfModule mod_autoindex.c>
+    Options -Indexes
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # 1. Strictly deny direct web access to core files, environment, and SQLite DB
+    RewriteRule ^(\.env.*|\.git.*|composer\.(json|lock)|phpunit\.xml|papastro(\.php|-cli)?|server\.php|Dockerfile|docker-compose\.yml|package(-lock)?\.json)$ - [F,L,NC]
+    RewriteRule ^(app|bootstrap|bin|config|database|deploy|docs|extension-vscode|landingpage-sass|libs|plugins|resources|routes|storage|tests|vendor)(/.*)?$ - [F,L,NC]
+    RewriteRule \.(sqlite|sqlite3|sqlite-wal|sqlite-shm|log|sh)$ - [F,L,NC]
+
+    # 2. Preserve Authorization header on CGI / FastCGI / LiteSpeed / PHP-FPM
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # 3. Transparently forward all web traffic into public/
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

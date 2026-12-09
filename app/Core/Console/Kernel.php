@@ -37,8 +37,16 @@ class Kernel
     protected function registerDefaultCommands(): void
     {
         $this->commands = [
-            // Project
+            // Project & Installer (Laravel-CLI style)
+            'new' => Commands\NewCommand::class,
+            'create' => Commands\NewCommand::class,
             'setup' => Commands\SetupCommand::class,
+            'about' => Commands\AboutCommand::class,
+            'env' => Commands\EnvCommand::class,
+            'tinker' => Commands\TinkerCommand::class,
+            'doctor' => Commands\DoctorCommand::class,
+            'hosting:check' => Commands\DoctorCommand::class,
+            'hosting:prepare' => Commands\HostingPrepareCommand::class,
 
             // Core
             'key:generate' => Commands\KeyGenerateCommand::class,
@@ -64,6 +72,7 @@ class Kernel
             'make:controller' => Commands\MakeControllerCommand::class,
             'make:model' => Commands\MakeModelCommand::class,
             'make:migration' => Commands\MakeMigrationCommand::class,
+            'make:seeder' => Commands\MakeSeederCommand::class,
             'make:island' => Commands\MakeIslandCommand::class,
             'make:page' => Commands\MakePageCommand::class,
             'make:middleware' => Commands\MakeMiddlewareCommand::class,
@@ -78,6 +87,7 @@ class Kernel
             'migrate:reset' => Commands\MigrateResetCommand::class,
             'migrate:rollback' => Commands\MigrateRollbackCommand::class,
             'db:seed' => Commands\DbSeedCommand::class,
+            'db:sqlite' => Commands\DbSqliteCommand::class,
 
             // Queue
             'queue:work' => Commands\QueueWorkCommand::class,
@@ -179,12 +189,12 @@ class Kernel
         $this->output("", 'default');
 
         $groups = [
-            'Project' => ['setup'],
+            'Project & Installer (Laravel-CLI style)' => ['new <name>', 'setup', 'about', 'env', 'tinker', 'doctor', 'hosting:prepare'],
             'Server & Runtime' => ['dev', 'serve', 'build', 'prerender', 'runtime:start', 'runtime:stop', 'runtime:reload', 'runtime:status', 'pasway:start'],
             'Module' => ['module:make', 'module:enable', 'module:disable', 'module:list'],
             'Plugin' => ['plugin:make', 'plugin:enable', 'plugin:disable', 'plugin:list'],
-            'Generator' => ['make:controller', 'make:model', 'make:migration', 'make:island', 'make:page', 'make:middleware', 'make:service', 'make:event', 'make:listener'],
-            'Database' => ['migrate', 'migrate:status', 'migrate:fresh', 'migrate:reset', 'migrate:rollback', 'db:seed'],
+            'Generator' => ['make:controller', 'make:model', 'make:migration', 'make:seeder', 'make:island', 'make:page', 'make:middleware', 'make:service', 'make:event', 'make:listener'],
+            'Database' => ['migrate', 'migrate:status', 'migrate:fresh', 'migrate:reset', 'migrate:rollback', 'db:seed', 'db:sqlite'],
             'Queue' => ['queue:work', 'queue:failed', 'queue:retry', 'queue:clear'],
             'Maintenance' => ['down', 'up'],
             'SEO & PWA' => ['seo:sitemap', 'pwa:generate', 'pwa:precache'],

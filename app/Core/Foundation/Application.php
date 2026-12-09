@@ -25,7 +25,7 @@ class Application extends Container
     /**
      * The Papastro framework version.
      */
-    public const VERSION = '5.0.1';
+    public const VERSION = '5.1.0';
 
     /**
      * The base path for the Papastro installation.

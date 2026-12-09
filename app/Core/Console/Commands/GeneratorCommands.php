@@ -471,3 +471,44 @@ PHP
         ) ? 0 : 1;
     }
 }
+
+/**
+ * papastro make:seeder UserSeeder
+ */
+class MakeSeederCommand extends Command
+{
+    public function execute(array $args): int
+    {
+        $name = $this->argument($args, 0);
+        if (!$name) {
+            $this->error('Usage: papastro make:seeder SeederName');
+            return 1;
+        }
+
+        $class = str_ends_with($name, 'Seeder') ? $name : "{$name}Seeder";
+        $path = $this->app->databasePath("seeders/{$class}.php");
+
+        return $this->writeFile(
+            $path,
+            $this->getHeader() . <<<PHP
+
+declare(strict_types=1);
+
+use Papastro\\ORM\\Connection;
+
+class {$class}
+{
+    public function __construct(
+        protected Connection \$connection
+    ) {
+    }
+
+    public function run(): void
+    {
+        // \$this->connection->table('table_name')->insert([...]);
+    }
+}
+PHP
+        ) ? 0 : 1;
+    }
+}

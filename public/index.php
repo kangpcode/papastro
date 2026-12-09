@@ -57,14 +57,25 @@ if (PHP_SAPI === 'cli-server') {
 
 define('PAPASTRO_START', microtime(true));
 define('PAPASTRO_ROOT', dirname(__DIR__));
-define('PAPASTRO_VERSION', '5.0.1');
+define('PAPASTRO_VERSION', '5.1.0');
+
+/*
+|--------------------------------------------------------------------------
+| Check Shared Hosting / aaPanel open_basedir Boundary
+|--------------------------------------------------------------------------
+*/
+$baseDir = dirname(__DIR__);
+if (!@is_dir($baseDir . '/bootstrap')) {
+    http_response_code(500);
+    echo "Error: Unable to access parent directory ({$baseDir}). If using aaPanel or cPanel, disable 'Anti-XSS attack (open_basedir)' on public/ or set open_basedir to the project root directory.";
+    exit(1);
+}
 
 /*
 |--------------------------------------------------------------------------
 | Register The Auto Loader
 |--------------------------------------------------------------------------
 */
-$baseDir = dirname(__DIR__);
 if (file_exists($baseDir . '/libs/autoload.php')) {
     require $baseDir . '/libs/autoload.php';
 } elseif (file_exists($baseDir . '/vendor/autoload.php')) {

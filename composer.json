@@ -37,6 +37,11 @@
         "mongodb",
         "redis",
         "pstro",
+        "papastro-cli",
+        "laravel-cli",
+        "cpanel",
+        "aapanel",
+        "sqlite",
         "kangpcode"
     ],
     "homepage": "https://github.com/kangpcode/papastro",
@@ -65,6 +70,7 @@
         "ext-pdo_pgsql": "Required for PostgreSQL database driver"
     },
     "bin": [
+        "bin/papastro-cli",
         "papastro"
     ],
     "autoload": {
@@ -92,7 +98,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "4.0.x-dev"
+            "dev-main": "5.1.x-dev"
         }
     },
     "support": {

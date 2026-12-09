@@ -392,6 +392,11 @@ class DevServerCommand extends Command
         } else {
             $cmd = "php -S {$host}:{$port} -t \"{$docRoot}\" \"{$docRoot}/index.php\"";
         }
+        if (!function_exists('passthru')) {
+            $this->error("The 'passthru()' function is disabled in php.ini (common on cPanel/aaPanel shared hosting).");
+            $this->info("On cPanel/aaPanel, point your domain DocumentRoot directly to public/ instead of running CLI dev server.");
+            return 1;
+        }
         passthru($cmd);
         return 0;
     }
@@ -1168,6 +1173,218 @@ class BenchmarkCommand extends Command
         $this->line("  3. Run autocannon Tool   : npx autocannon -c 1000 -d 30 http://127.0.0.1:8000/", 'gray');
         $this->line("  ==========================================================================", 'cyan');
         $this->newLine();
+
+        return 0;
+    }
+}
+
+/**
+ * Helper to load shared standalone CLI runner without duplicating installer/doctor logic.
+ */
+trait LoadsStandaloneCli
+{
+    protected function loadStandaloneCli(): \PapastroStandaloneCli
+    {
+        if (!defined('PAPASTRO_CLI_EMBEDDED')) {
+            define('PAPASTRO_CLI_EMBEDDED', true);
+        }
+        $cliFile = $this->app->basePath('bin/papastro-cli');
+        if (!is_file($cliFile)) {
+            throw new \RuntimeException("Standalone CLI binary missing at: {$cliFile}");
+        }
+        require_once $cliFile;
+        return new \PapastroStandaloneCli($this->app->basePath());
+    }
+}
+
+/**
+ * papastro new <nama-proyek> — Create a brand new Papastro project (Laravel Installer style)
+ */
+class NewCommand extends Command
+{
+    use LoadsStandaloneCli;
+
+    public function execute(array $args): int
+    {
+        return $this->loadStandaloneCli()->commandNew($args);
+    }
+}
+
+/**
+ * papastro doctor / hosting:check — Verify PHP, SQLite, cPanel & aaPanel compatibility
+ */
+class DoctorCommand extends Command
+{
+    use LoadsStandaloneCli;
+
+    public function execute(array $args): int
+    {
+        return $this->loadStandaloneCli()->commandDoctor($args);
+    }
+}
+
+/**
+ * papastro hosting:prepare — Generate cPanel .htaccess, SQLite protection & aaPanel Nginx configs
+ */
+class HostingPrepareCommand extends Command
+{
+    use LoadsStandaloneCli;
+
+    public function execute(array $args): int
+    {
+        return $this->loadStandaloneCli()->prepareHostingFiles($this->app->basePath(), $args);
+    }
+}
+
+/**
+ * papastro db:sqlite — Inspect or initialize default SQLite database
+ */
+class DbSqliteCommand extends Command
+{
+    public function execute(array $args): int
+    {
+        $pathOpt = $this->option($args, 'path');
+        $dbPath = is_string($pathOpt) && $pathOpt !== ''
+            ? $pathOpt
+            : (string) config('database.connections.sqlite.database', $this->app->databasePath('database.sqlite'));
+
+        $createdNow = false;
+        if ($dbPath !== ':memory:') {
+            if (!str_starts_with($dbPath, '/') && !preg_match('/^[a-zA-Z]:[\\\\\/]/', $dbPath)) {
+                $dbPath = $this->app->basePath($dbPath);
+            }
+
+            $dir = dirname($dbPath);
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0755, true);
+            }
+            if (!file_exists($dbPath) && is_writable($dir)) {
+                @touch($dbPath);
+                $createdNow = true;
+            }
+        }
+
+        $conn = new \Papastro\ORM\Connection([
+            'driver'   => 'sqlite',
+            'database' => $dbPath,
+        ]);
+        $pdo = $conn->getPdo();
+        $mode = (string) $pdo->query('PRAGMA journal_mode')->fetchColumn();
+        $tables = $conn->select("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+        $sizeKb = ($dbPath !== ':memory:' && file_exists($dbPath)) ? round(filesize($dbPath) / 1024, 2) : 0;
+
+        $this->newLine();
+        $this->line('  Papastro Default SQLite Database Status', 'purple');
+        $this->line('  ──────────────────────────────────────────────────────────', 'gray');
+        $this->info('File Path    : ' . $dbPath . ($createdNow ? ' (newly created)' : ''));
+        $this->info('File Size    : ' . $sizeKb . ' KB');
+        $this->info('Journal Mode : ' . strtoupper($mode));
+        $this->info('Writable     : ' . ($dbPath === ':memory:' || is_writable($dbPath) ? 'Yes (Ready for cPanel/aaPanel)' : 'No'));
+        $this->info('Tables (' . count($tables) . ')   : ' . (empty($tables) ? '(none — run php papastro migrate)' : implode(', ', array_column($tables, 'name'))));
+        $this->newLine();
+
+        return 0;
+    }
+}
+
+/**
+ * papastro about — Display rich application diagnostics (Laravel `artisan about` style)
+ */
+class AboutCommand extends Command
+{
+    public function execute(array $args): int
+    {
+        $ver = \Papastro\Foundation\Application::getFrameworkVersion();
+        $defaultDb = (string) config('database.default', 'sqlite');
+        $sqliteFile = (string) config('database.connections.sqlite.database', $this->app->databasePath('database.sqlite'));
+        $mode = (string) env('PAPASTRO_MODE', 'full');
+        $expose = \Papastro\Foundation\Application::shouldExposeFramework() ? 'ENABLED (Wappalyzer ready)' : 'HIDDEN';
+
+        $this->newLine();
+        $this->line("  Environment ..........................................................", 'yellow');
+        $this->line("    Application Name ......................... " . (string) config('app.name', 'Papastro App'), 'white');
+        $this->line("    Papastro Version ......................... v{$ver}", 'green');
+        $this->line("    PHP Version .............................. " . PHP_VERSION . " (" . PHP_SAPI . ")", 'white');
+        $this->line("    Environment .............................. " . (string) env('APP_ENV', 'local'), 'white');
+        $this->line("    Debug Mode ............................... " . ($this->app->debug() ? 'ENABLED' : 'OFF'), 'white');
+        $this->line("    Project Architecture ..................... {$mode}", 'white');
+        $this->line("    Technology Fingerprint ................... {$expose}", 'white');
+        $this->newLine();
+        $this->line("  Database & Hosting ...................................................", 'yellow');
+        $this->line("    Default Driver ........................... {$defaultDb}", 'green');
+        if ($defaultDb === 'sqlite') {
+            $exists = file_exists($sqliteFile) ? 'Ready (' . round(@filesize($sqliteFile) / 1024, 1) . ' KB)' : 'Will auto-create';
+            $this->line("    SQLite Storage ........................... {$sqliteFile} [{$exists}]", 'white');
+        }
+        $this->line("    cPanel .htaccess ......................... " . (is_file($this->app->basePath('public/.htaccess')) ? 'OK' : 'MISSING'), 'white');
+        $this->line("    aaPanel Nginx Config ..................... " . (is_file($this->app->basePath('deploy/aapanel-nginx.conf')) ? 'OK' : 'MISSING'), 'white');
+        $this->newLine();
+
+        return 0;
+    }
+}
+
+/**
+ * papastro env — Display the current framework environment
+ */
+class EnvCommand extends Command
+{
+    public function execute(array $args): int
+    {
+        $env = (string) env('APP_ENV', 'local');
+        $this->info("Current application environment: [{$env}]");
+        return 0;
+    }
+}
+
+/**
+ * papastro tinker — Interactive REPL or inline PHP evaluator (--execute="...")
+ */
+class TinkerCommand extends Command
+{
+    public function execute(array $args): int
+    {
+        $exec = $this->option($args, 'execute');
+        $app = $this->app;
+
+        if (is_string($exec) && $exec !== '') {
+            $code = str_ends_with(trim($exec), ';') ? $exec : $exec . ';';
+            $res = eval($code);
+            if ($res !== null) {
+                var_dump($res);
+            }
+            return 0;
+        }
+
+        $this->newLine();
+        $this->line("  Papastro Tinker (v" . \Papastro\Foundation\Application::getFrameworkVersion() . ") — Interactive PHP Console", 'purple');
+        $this->line("  Type PHP expressions (e.g. papastro_version();) or 'exit' to quit.", 'gray');
+        $this->newLine();
+
+        while (true) {
+            echo "\033[36mpapastro>\033[0m ";
+            $line = fgets(STDIN);
+            if ($line === false) {
+                break;
+            }
+            $cmd = trim($line);
+            if ($cmd === '' || $cmd === 'exit' || $cmd === 'quit') {
+                if ($cmd === 'exit' || $cmd === 'quit') {
+                    break;
+                }
+                continue;
+            }
+            try {
+                $stmt = str_ends_with($cmd, ';') ? $cmd : "return {$cmd};";
+                $val = eval($stmt);
+                if ($val !== null) {
+                    var_export($val);
+                    echo PHP_EOL;
+                }
+            } catch (\Throwable $e) {
+                $this->error($e->getMessage());
+            }
+        }
 
         return 0;
     }
